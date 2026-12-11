@@ -1,26 +1,28 @@
-use crate::vec3::Vec3;
+//! A ray `P(t) = origin + t * direction` (book §4).
 
+use crate::vec3::{Point3, Vec3};
+
+#[derive(Clone, Copy, Debug)]
 pub struct Ray {
-    origin: Vec3,
+    origin: Point3,
     direction: Vec3,
 }
 
 impl Ray {
-    pub fn new(origin: &Vec3, direction: &Vec3) -> Self {
-        let origin = *origin;
-        let direction = *direction;
+    pub fn new(origin: Point3, direction: Vec3) -> Self {
         Self { origin, direction }
     }
 
-    pub fn origin(&self) -> &Vec3 {
-        &self.origin
+    pub fn origin(&self) -> Point3 {
+        self.origin
     }
 
-    pub fn direction(&self) -> &Vec3 {
-        &self.direction
+    pub fn direction(&self) -> Vec3 {
+        self.direction
     }
 
-    pub fn point_at(&self, distance: f32) -> Vec3 {
-        self.origin + (self.direction * distance)
+    /// The point `t` units of `direction` along the ray (the book's `at`).
+    pub fn at(&self, t: f32) -> Point3 {
+        self.origin + t * self.direction
     }
 }

@@ -4,6 +4,7 @@ use std::io::{self, Write};
 
 use crate::hittable::Hittable;
 use crate::interval::Interval;
+use crate::random::random_f32;
 use crate::ray::Ray;
 use crate::vec3::{Color, Point3, Vec3};
 
@@ -17,6 +18,8 @@ pub struct Camera {
     pixel_delta_u: Vec3,
     /// Offset from one pixel to the next one below.
     pixel_delta_v: Vec3,
+
+    pub samples_per_pixel: u8,
 }
 
 impl Camera {
@@ -45,6 +48,7 @@ impl Camera {
             center - Vec3::new(0.0, 0.0, focal_length) - viewport_u / 2.0 - viewport_v / 2.0;
         let pixel00_loc = viewport_upper_left + 0.5 * (pixel_delta_u + pixel_delta_v);
 
+        let samples_per_pixel: u8 = 10;
         Self {
             image_width,
             image_height,
@@ -52,9 +56,25 @@ impl Camera {
             pixel00_loc,
             pixel_delta_u,
             pixel_delta_v,
+            samples_per_pixel,
         }
     }
 
+    pub fn get_ray(&self, i: i32, j: i32) -> Ray {
+        let offset = self.sample_square();
+        let pixel_sample = self.pixel00_loc
+            + ((i as f32 + offset.x()) * self.pixel_delta_u)
+            + ((j as f32 + offset.y()) * self.pixel_delta_v);
+
+        let ray_origin = self.center;
+        let ray_direction = pixel_sample - ray_origin;
+
+        Ray::new(ray_origin, ray_direction)
+    }
+
+    pub fn sample_square(&self) -> Vec3 {
+        Vec3::new(random_f32() - 0.5, random_f32() - 0.5, 0f32)
+    }
     /// Render `world` as a plain-text PPM (P3) image into `out`.
     /// Progress is reported on stderr.
     pub fn render(&self, world: &dyn Hittable, out: &mut impl Write) -> io::Result<()> {
@@ -63,13 +83,13 @@ impl Camera {
         for j in 0..self.image_height {
             eprint!("\rScanlines remaining: {:<6}", self.image_height - j);
             for i in 0..self.image_width {
-                let pixel_center = self.pixel00_loc
-                    + (i as f32 * self.pixel_delta_u)
-                    + (j as f32 * self.pixel_delta_v);
-                let ray_direction = pixel_center - self.center;
-                let ray = Ray::new(self.center, ray_direction);
-
-                write_color(out, ray_color(&ray, world))?;
+                let mut pixel_color = Color::new(0.0, 0.0, 0.0);
+                // not needed for loop but I like it for understanding
+                for _sample in 0..self.samples_per_pixel {
+                    let r = self.get_ray(i as i32, j as i32);
+                    pixel_color += ray_color(&r, world);
+                }
+                write_color(out, pixel_color / self.samples_per_pixel as f32)?;
             }
         }
 
